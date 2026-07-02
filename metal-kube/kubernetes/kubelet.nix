@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ pkgs, lib, ... }:
 
 {
   systemd.services.kubelet = {
@@ -9,15 +9,37 @@
     wants = [ "network-online.target" ];
     after = [ "network-online.target" ];
 
+    environment = {
+      KUBELET_KUBECONFIG_ARGS = "--bootstrap-kubeconfig=/etc/kubernetes/bootstrap-kubelet.conf --kubeconfig=/etc/kubernetes/kubelet.conf";
+      KUBELET_CONFIG_ARGS = "--config=/var/lib/kubelet/config.yaml";
+      KUBELET_EXTRA_ARGS = "";
+    };
+
     serviceConfig = {
       # Use the kubelet binary from the Nix store
-      ExecStart = ''${pkgs.kubernetes}/bin/kubelet \
-      --config=/var/lib/kubelet/config.yaml \
-      --kubeconfig=/etc/kubernetes/kubelet.conf \
-      --pod-manifest-path=/etc/kubernetes/manifests
-      '';
+      # writeShellApplication for adding dependencies to kubelet
+      ExecStart = lib.getExe (
+        pkgs.writeShellApplication {
+          runtimeInputs = with pkgs; [
+            kubernetes
+            mount
+            umount
+          ];
+          name = "kubelet-start";
+          text = ''
+            kubelet \
+            --fail-swap-on=false \
+            $KUBELET_KUBECONFIG_ARGS $KUBELET_CONFIG_ARGS $KUBELET_KUBEADM_ARGS $KUBELET_EXTRA_ARGS
+          '';
+          excludeShellChecks = [ "SC2086" ];
+        }
+      );
 
-      Restart = "always";
+      EnvironmentFile = [
+        "-/var/lib/kubelet/kubeadm-flags.env"
+      ];
+
+      Restart = "on-failure";
       RestartSec = 10;
     };
 

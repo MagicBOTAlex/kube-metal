@@ -1,6 +1,6 @@
 { config, lib, pkgs, ... }:
 let
-  nvidiaEnabled = builtins.elem "nvidia" config.services.xserver.videoDrivers;
+  nvidiaEnabled = true;
 in
 {
   config = lib.mkMerge [
@@ -23,6 +23,20 @@ in
         settings = {
           plugins = {
             "io.containerd.grpc.v1.cri" = {
+              # Required for flannel to work
+              cni = {
+                bin_dir =
+                  (pkgs.symlinkJoin {
+                    name = "cni-plugins-combined";
+                    paths = with pkgs; [
+                      cni-plugins
+                      cni-plugin-flannel
+                    ];
+                  })
+                  + "/bin";
+                conf_dir = "/etc/cni/net.d";
+              };
+
               # enable_cdi = true;
               # cdi_spec_dirs = [ "/etc/cdi" "/var/run/cdi" ];
               containerd = {
@@ -50,6 +64,20 @@ in
         settings = {
           version = 2;
           plugins."io.containerd.grpc.v1.cri" = {
+            # Required for flannel to work
+            cni = {
+              bin_dir =
+                (pkgs.symlinkJoin {
+                  name = "cni-plugins-combined";
+                  paths = with pkgs; [
+                    cni-plugins
+                    cni-plugin-flannel
+                  ];
+                })
+                + "/bin";
+              conf_dir = "/etc/cni/net.d";
+            };
+
             # This is the critical part for Kubeadm
             containerd.runtimes.runc = {
               runtime_type = "io.containerd.runc.v2";

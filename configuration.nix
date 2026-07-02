@@ -24,6 +24,7 @@
 
     ./modules/fishShell.nix
     ./modules/pigs.nix
+    ./modules/libreTranslate.nix
 
     ./users.nix
     # ./networking/caddy.nix

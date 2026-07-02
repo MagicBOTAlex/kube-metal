@@ -18,6 +18,8 @@
       url = "github:astro/microvm.nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    snorre-conf.url = "git+https://git.spoodythe.one/spoody/server-configuration.git";
   };
   outputs = { self, nixpkgs, microvm, ... }@inputs: {
     # configuration name matches hostname, so this system is chosen by default
