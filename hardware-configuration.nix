@@ -14,17 +14,17 @@
   boot.extraModulePackages = [ ];
 
   fileSystems."/" =
-    { device = "/dev/disk/by-uuid/d023ee1c-0732-4d54-834c-2f704b9ca626";
+    { device = "/dev/disk/by-uuid/6f01adc3-69f7-4e0d-858a-aab25e09529c";
       fsType = "ext4";
     };
 
   fileSystems."/boot" =
-    { device = "/dev/disk/by-uuid/FC65-2C29";
+    { device = "/dev/disk/by-uuid/ABA9-A0F8";
       fsType = "vfat";
       options = [ "fmask=0077" "dmask=0077" ];
     };
 
-  swapDevices = [ ];
+  swapDevices = [ {device="/dev/disk/by-uuid/d7ee2644-d657-48bb-b56d-07525dc13105";}];
 
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
   hardware.cpu.amd.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;

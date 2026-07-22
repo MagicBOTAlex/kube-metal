@@ -24,13 +24,14 @@
 
     ./modules/fishShell.nix
     ./modules/pigs.nix
-    ./modules/libreTranslate.nix
+    # uncomment when internet
+    # ./modules/libreTranslate.nix
 
     ./users.nix
     # ./networking/caddy.nix
     # ./modules/buildCache.nix
 
-    # ./modules/nfs.nix
+    ./modules/nfs.nix
 
     ./metal-kube/kubernetes/kubernetes.nix
 
@@ -42,6 +43,8 @@
     # ./modules/de.nix
     # ./modules/displayOff.nix
   ];
+
+  networking.nameservers = [ "1.1.1.1" "8.8.8.8" ];
 
   # Bootloader.
   boot.loader.systemd-boot.enable = true;

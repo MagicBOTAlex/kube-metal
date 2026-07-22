@@ -1,4 +1,7 @@
 { pkgs, ... }: {
+
+  networking.firewall.allowedUDPPorts = [ 1422 ];
+  networking.firewall.allowedTCPPorts = [ 1422 ];
   services.libretranslate = {
     enable = true;
 

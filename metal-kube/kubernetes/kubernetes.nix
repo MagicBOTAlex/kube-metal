@@ -4,7 +4,7 @@
     ./kubelet.nix
     ./containerd.nix
     ./netbird.nix
-    ./vip.nix
+    # ./vip.nix
     ./nfs.nix
   ];
   environment.systemPackages = with pkgs; [
