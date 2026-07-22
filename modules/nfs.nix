@@ -1,9 +1,9 @@
 { pkgs, ... }:
 
 let
-  subnet = "192.168.1.0/24";
+  # Fixed to match the server/client subnet range
+  subnet = "192.168.50.0/24";
 
-  # Define physical disks
   disks = [
     { name = "disk1"; uuid = "964136a0-aac2-498d-8fda-b3f310026c26"; }
     { name = "disk2"; uuid = "fc16759c-24fc-46d6-99fe-865068605f46"; }
@@ -11,7 +11,7 @@ let
     { name = "disk4"; uuid = "b7318cf7-e467-40b4-b2bf-9675f128559b"; }
   ];
 
-  # Base physical mounts (/mnt/disk1, /mnt/disk2, ...)
+  # Mount physical disks directly
   baseMounts = builtins.listToAttrs (map (d: {
     name = "/mnt/${d.name}";
     value = {
@@ -21,25 +21,15 @@ let
     };
   }) disks);
 
-  # NFS bind mounts (/export/disk1, /export/disk2, ...)
-  bindMounts = builtins.listToAttrs (map (d: {
-    name = "/export/${d.name}";
-    value = {
-      fsType = "ext4";
-      device = "/mnt/${d.name}";
-      options = [ "bind" "nofail" "x-systemd.requires=/mnt/${d.name}" ];
-    };
-  }) disks);
-
-  # Dynamic export rules for NFS
-  diskExports = map (d: "/export/${d.name} ${subnet}(rw,nohide,no_subtree_check,insecure)") disks;
+  # Export /mnt/diskX directly. 
+  # Note: 'anonuid' and 'anongid' can be added if you run into permission issues.
+  diskExports = map (d: "/mnt/${d.name} ${subnet}(rw,no_subtree_check,no_root_squash)") disks;
 
 in
 {
-  fileSystems = baseMounts // bindMounts;
+  fileSystems = baseMounts;
 
   services.nfs = {
-    # Global NFS daemon options (nfs.conf)
     settings = {
       nfsd = {
         "vers3" = false;
@@ -50,13 +40,9 @@ in
       };
     };
 
-    # NFS Server export configurations
     server = {
       enable = true;
-      exports = ''
-        /export ${subnet}(rw,fsid=0,no_subtree_check,crossmnt)
-        ${pkgs.lib.concatStringsSep "\n" diskExports}
-      '';
+      exports = pkgs.lib.concatStringsSep "\n" diskExports;
     };
   };
 

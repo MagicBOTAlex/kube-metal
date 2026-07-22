@@ -31,7 +31,8 @@
     # ./networking/caddy.nix
     # ./modules/buildCache.nix
 
-    ./modules/nfs.nix
+    # ./modules/nfs.nix
+    ./modules/nvme.nix
 
     ./metal-kube/kubernetes/kubernetes.nix
 
