@@ -26,4 +26,11 @@
   };
 
   users.motd = "Kube-metal for kubernetes on metal";
+
+    users.groups."starr" = { };
+      users.users.starr = {
+    isNormalUser = true;
+    description = "For jellyfin";
+    extraGroups = [ "starr" ];
+  };
 }

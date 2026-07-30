@@ -1,10 +1,8 @@
 { pkgs, lib, config, ... }:
 
 let
-  # The IP address of the local network interface on this target server
-  # (NVMe-oF targets bind to a specific IP address rather than a subnet range)
   targetIp = "192.168.50.10"; 
-  port = "4420"; # Default standard port for NVMe-oF (NVMe/TCP)
+  port = "4420";
 
   disks = [
     { name = "disk1"; uuid = "964136a0-aac2-498d-8fda-b3f310026c26"; }
@@ -13,7 +11,6 @@ let
     { name = "disk4"; uuid = "b7318cf7-e467-40b4-b2bf-9675f128559b"; }
   ];
 
-  # Generate NVMe Target JSON configuration dynamically from the disks list
   nvmetConfig = {
     hosts = [ ];
     ports = [
@@ -31,7 +28,7 @@ let
     ];
     subsystems = map (d: {
       attr = {
-        allow_any_host = "1"; # Set to "0" and use allowed_hosts for production ACLs
+        allow_any_host = "1";
       };
       namespaces = [
         {
@@ -45,30 +42,40 @@ let
     }) disks;
   };
 
-  configFile = pkgs.writeText "nvmet-config.json" (builtins.toJSON nvmetConfig);
+  # 1. PATCH NVMET-CLI
+  patched-nvmet-cli = pkgs.nvmet-cli.overrideAttrs (old: {
+    propagatedBuildInputs = (old.propagatedBuildInputs or [ ]) ++ [ pkgs.python3Packages.six ];
+    postPatch = (old.postPatch or "") + ''
+      # Prevent crash when nvmetcli tries to delete kernel-owned ana_groups
+      substituteInPlace nvmet/nvme.py \
+        --replace "os.rmdir(self.path)" "try: os.rmdir(self.path)
+        except OSError: pass"
+    '';
+  });
 
 in
 {
-  # 1. Load the required kernel modules for NVMe Target and TCP transport
   boot.kernelModules = [ "nvmet" "nvmet_tcp" ];
 
-  # 2. System service to restore the NVMe-oF setup on boot
+  # 2. PLACE CONFIG IN THE DEFAULT EXPECTED LOCATION
+  environment.etc."nvmet/config.json".text = builtins.toJSON nvmetConfig;
+
   systemd.services.nvmet = {
     description = "NVMe-over-Fabrics Target Setup";
     wantedBy = [ "multi-user.target" ];
     after = [ "network-online.target" ];
     wants = [ "network-online.target" ];
 
-    path = [ pkgs.nvmetcli ];
+    path = [ patched-nvmet-cli ];
 
     script = ''
-      # Clear existing target configurations and restore from JSON definition
-      nvmetcli clear || true
-      nvmetcli restore ${configFile}
+      # Run restore without arguments. It will automatically read /etc/nvmet/config.json
+      # and it inherently clears old configurations before applying the new one.
+      nvmetcli restore
     '';
 
-    execStop = ''
-      nvmetcli clear
+    postStop = ''
+      nvmetcli clear || true
     '';
 
     serviceConfig = {
@@ -77,9 +84,7 @@ in
     };
   };
 
-  # 3. Open the NVMe-oF TCP port in the firewall (default is 4420)
   networking.firewall.allowedTCPPorts = [ 4420 ];
 
-  # Provide nvmetcli in global packages for manual debugging/inspection
-  environment.systemPackages = [ pkgs.nvmetcli ];
+  environment.systemPackages = [ patched-nvmet-cli ];
 }

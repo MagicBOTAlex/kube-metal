@@ -31,10 +31,11 @@
     # ./networking/caddy.nix
     # ./modules/buildCache.nix
 
-    # ./modules/nfs.nix
-    ./modules/nvme.nix
+    ./modules/nfs.nix
+    # ./modules/nvme.nix
 
     ./metal-kube/kubernetes/kubernetes.nix
+    ./networking/WirelessInternetRoute.nix
 
     # ./vms/kube-vm
     # ./vms/kube-vm2
