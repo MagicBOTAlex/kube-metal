@@ -18,7 +18,7 @@
     # ./modules/k8s.nix
     # ./modules/oscd.nix
 
-    # ./modules/python.nix
+    ./modules/python.nix
     ./programs.nix
     # ./modules/nodejs.nix
 
@@ -32,6 +32,7 @@
     # ./modules/buildCache.nix
 
     ./modules/nfs.nix
+    ./modules/ollama.nix
     # ./modules/nvme.nix
 
     ./metal-kube/kubernetes/kubernetes.nix
@@ -45,6 +46,23 @@
     # ./modules/de.nix
     # ./modules/displayOff.nix
   ];
+
+  nix.settings = {
+    # download-attempts = 1;
+    # connect-timeout = 1;
+    substituters = [
+      "https://cache.nixos.org"
+      "https://nix-community.cachix.org"
+      "https://cache.nixos-cuda.org"
+      # "https://cache.deprived.dev"
+    ];
+    trusted-public-keys = [
+      "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
+      "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
+      "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M="
+      # "cache.deprived.dev:B5o97KpSrgbN7OxZCLu0LQYxg+Bj0pB1WiKY5n0HfLY="
+    ];
+  };
 
   networking.nameservers = [ "1.1.1.1" "8.8.8.8" ];
 
