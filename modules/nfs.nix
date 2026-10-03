@@ -27,24 +27,40 @@ let
 
 in
 {
-  fileSystems = baseMounts;
+  # services.nfs = {
+  #   settings = {
+  #     nfsd = {
+  #       "vers3" = false;
+  #       "vers4" = true;
+  #       "vers4.0" = false;
+  #       "vers4.1" = false;
+  #       "vers4.2" = true;
+  #     };
+  #   };
+  #
+  #   server = {
+  #     enable = true;
+  #     exports = pkgs.lib.concatStringsSep "\n" diskExports;
+  #   };
+  # };
 
-  services.nfs = {
-    settings = {
-      nfsd = {
-        "vers3" = false;
-        "vers4" = true;
-        "vers4.0" = false;
-        "vers4.1" = false;
-        "vers4.2" = true;
-      };
-    };
-
-    server = {
-      enable = true;
-      exports = pkgs.lib.concatStringsSep "\n" diskExports;
-    };
+  fileSystems = baseMounts // {
+  "/mnt/downloads" = {
+    device = "192.168.50.82:/downloads";
+    fsType = "nfs";
+    options = [
+      "x-systemd.automount"         # Mounts automatically only on first access
+      "noauto"                      # Prevents blocking system boot if network is unreachable
+      "x-systemd.idle-timeout=600"  # Unmounts after 10 minutes of inactivity
+      "nfsvers=4.2"                 # Enforce modern NFSv4 (faster, single-port 2049)
+      "soft"                        # Prevents app freezes if the server goes offline
+      "timeo=100"                   # Timeout before retrying (100 = 10s)
+    ];
   };
+};
+
+  # Required NFS utility tools (mount.nfs, showmount)
+  boot.supportedFilesystems = [ "nfs" ];
 
   networking.firewall.allowedTCPPorts = [ 2049 ];
 }

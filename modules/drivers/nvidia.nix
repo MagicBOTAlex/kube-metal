@@ -8,6 +8,11 @@
     nixpkgs.config.allowUnfree = true;
   nixpkgs.config.cudaSupport = true;
 
+  nixpkgs.overlays = [
+    (final: prev: {
+    })
+  ];
+
 
   boot.kernelParams = [ "nvidia.NVreg_PreserveVideoMemoryAllocations=1" ];
 

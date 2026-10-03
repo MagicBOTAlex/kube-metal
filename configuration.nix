@@ -15,6 +15,7 @@
     ./hardware-configuration.nix
     ./aliases.nix
     ./modules/drivers/nvidia.nix
+    ./modules/drivers/amdcpu.nix
     # ./modules/k8s.nix
     # ./modules/oscd.nix
 
@@ -37,6 +38,7 @@
 
     ./metal-kube/kubernetes/kubernetes.nix
     ./networking/WirelessInternetRoute.nix
+    ./networking/direct_botserver_network.nix
 
     # ./vms/kube-vm
     # ./vms/kube-vm2
