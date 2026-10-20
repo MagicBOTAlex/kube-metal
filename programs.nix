@@ -27,6 +27,7 @@
     parted
     toybox
     gitoxide
+    opencode
     (pkgs.callPackage ./modules/customPackages/shreddit/shreddit.nix { })
     busybox
     linuxKernel.packages.linux_6_12.turbostat

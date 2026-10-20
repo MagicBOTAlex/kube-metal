@@ -34,6 +34,7 @@
 
     ./modules/nfs.nix
     ./modules/ollama.nix
+    ./modules/github-runners.nix
     # ./modules/nvme.nix
 
     ./metal-kube/kubernetes/kubernetes.nix
