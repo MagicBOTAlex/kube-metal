@@ -16,7 +16,6 @@
       { programs.nix-index-database.comma.enable = true; }
 
       self.modules.nixos.high-kube
-      self.modules.nixos.high-kube-storage
       self.modules.nixos.high-kube-backups
       self.modules.nixos.high-kube-longhorn
     ];
