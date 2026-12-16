@@ -70,6 +70,18 @@
 
   networking.nameservers = [ "1.1.1.1" "8.8.8.8" ];
 
+  # Manage main NIC and direct USB link declaratively (and provide
+  # /run/systemd/resolve/resolv.conf expected by kubelet).
+  networking.useNetworkd = true;
+  networking.useDHCP = false;
+  systemd.network.enable = true;
+  services.resolved.enable = true;
+  systemd.network.networks."10-enp9s0" = {
+    matchConfig.Name = "enp9s0";
+    networkConfig.DHCP = "ipv4";
+    dhcpV4Config.UseRoutes = true;
+  };
+
   # Bootloader.
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
