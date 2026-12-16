@@ -9,9 +9,7 @@
         export PATH=${lib.makeBinPath [
           pkgs.coreutils
           pkgs.etcd
-          pkgs.sqlite
-          pkgs.rsync
-          pkgs.gnutar
+          pkgs.kubernetes
           pkgs.gzip
           pkgs.findutils
         ]}
@@ -20,8 +18,8 @@
         local_root=/var/lib/high-kube-backups
         remote_root=/mnt/downloads/high-kube-backups
 
-        mkdir -p "$local_root/etcd" "$local_root/gitea-registry"
-        mkdir -p "$remote_root/etcd" "$remote_root/gitea-registry"
+        mkdir -p "$local_root/etcd" "$local_root/gitea" "$local_root/registry"
+        mkdir -p "$remote_root/etcd" "$remote_root/gitea" "$remote_root/registry"
 
         # Consistent etcd snapshot (local + off-node copy on botserver NFS).
         tmp_etcd="$local_root/etcd/.etcd-$ts.db.tmp"
@@ -37,31 +35,53 @@
         mv -f "$tmp_etcd" "$local_root/etcd/etcd-$ts.db"
         cp -f "$local_root/etcd/etcd-$ts.db" "$remote_root/etcd/etcd-$ts.db"
 
-        # Gitea config/data (with SQLite online backup) + registry data.
-        stage=$(mktemp -d)
-        trap 'rm -rf "$stage"' EXIT
-        mkdir -p "$stage/gitea-data" "$stage/registry-data"
-        rsync -a /var/lib/high-kube-storage/gitea-config "$stage/"
-        rsync -a \
-          --exclude 'data/gitea.db*' \
-          --exclude 'data/sessions' \
-          --exclude 'data/log' \
-          --exclude 'data/indexers' \
-          /var/lib/high-kube-storage/gitea-data/ "$stage/gitea-data/"
-        sqlite3 /var/lib/high-kube-storage/gitea-data/data/gitea.db \
-          ".backup '$stage/gitea-data/data/gitea.db'"
-        chmod 0600 "$stage/gitea-data/data/gitea.db"
-        rsync -a /var/lib/high-kube-storage/registry-data/ "$stage/registry-data/"
-        tar -C "$stage" -czf "$local_root/gitea-registry/hk-data-$ts.tar.gz" .
-        cp -f "$local_root/gitea-registry/hk-data-$ts.tar.gz" \
-          "$remote_root/gitea-registry/hk-data-$ts.tar.gz"
+        # Gitea dump (consistent SQLite DB + repositories + config) streamed
+        # from the running Longhorn-backed pod.
+        gitea_pod=$(kubectl -n high-kube get pods -l app.kubernetes.io/name=hk-gitea \
+          --field-selector=status.phase=Running \
+          -o jsonpath='{.items[0].metadata.name}')
+        if [ -z "$gitea_pod" ]; then
+          echo "high-kube backup: gitea pod not running" >&2
+          exit 1
+        fi
+        tmp_gitea="$local_root/gitea/.gitea-dump-$ts.tar.gz.tmp"
+        kubectl -n high-kube exec "$gitea_pod" -- \
+          /usr/local/bin/gitea dump -c /etc/gitea/app.ini --type tar.gz --file - \
+          > "$tmp_gitea"
+        gzip -t "$tmp_gitea"
+        chmod 0600 "$tmp_gitea"
+        mv -f "$tmp_gitea" "$local_root/gitea/gitea-dump-$ts.tar.gz"
+        cp -f "$local_root/gitea/gitea-dump-$ts.tar.gz" \
+          "$remote_root/gitea/gitea-dump-$ts.tar.gz"
 
-        # Keep the 14 newest backups locally and remotely.
-        ls -1t "$local_root/etcd"/etcd-*.db 2>/dev/null | tail -n +15 | xargs -r rm -f
-        ls -1t "$remote_root/etcd"/etcd-*.db 2>/dev/null | tail -n +15 | xargs -r rm -f
-        ls -1t "$local_root/gitea-registry"/hk-data-*.tar.gz 2>/dev/null | tail -n +15 | xargs -r rm -f
-        ls -1t "$remote_root/gitea-registry"/hk-data-*.tar.gz 2>/dev/null | tail -n +15 | xargs -r rm -f
-        echo "high-kube backup complete: $ts"
+        # Registry data streamed from the running Longhorn-backed pod.
+        registry_pod=$(kubectl -n high-kube get pods -l app.kubernetes.io/name=hk-registry \
+          --field-selector=status.phase=Running \
+          -o jsonpath='{.items[0].metadata.name}')
+        if [ -z "$registry_pod" ]; then
+          echo "high-kube backup: registry pod not running" >&2
+          exit 1
+        fi
+        tmp_registry="$local_root/registry/.registry-$ts.tar.gz.tmp"
+        kubectl -n high-kube exec "$registry_pod" -- \
+          tar -C /var/lib/registry -czf - . > "$tmp_registry"
+        gzip -t "$tmp_registry"
+        chmod 0600 "$tmp_registry"
+        mv -f "$tmp_registry" "$local_root/registry/registry-$ts.tar.gz"
+        cp -f "$local_root/registry/registry-$ts.tar.gz" \
+          "$remote_root/registry/registry-$ts.tar.gz"
+
+        # Keep the 14 newest backups per data set locally and remotely.
+        for pattern in \
+          "$local_root/etcd/etcd-*.db" \
+          "$remote_root/etcd/etcd-*.db" \
+          "$local_root/gitea/gitea-dump-*.tar.gz" \
+          "$remote_root/gitea/gitea-dump-*.tar.gz" \
+          "$local_root/registry/registry-*.tar.gz" \
+          "$remote_root/registry/registry-*.tar.gz"; do
+          ls -1t $pattern 2>/dev/null | tail -n +15 | xargs -r rm -f
+        done
+        echo "high-kube Longhorn backup complete: $ts"
       '';
     in
     {
@@ -71,7 +91,10 @@
 
       systemd.services.high-kube-backup = {
         description = "Back up etcd, Gitea, and high-kube registry";
-        path = with pkgs; [ coreutils etcd sqlite rsync gnutar gzip findutils ];
+        environment = {
+          KUBECONFIG = "/etc/kubernetes/admin.conf";
+        };
+        path = with pkgs; [ coreutils etcd kubernetes gzip findutils ];
         serviceConfig = {
           Type = "oneshot";
           User = "root";
