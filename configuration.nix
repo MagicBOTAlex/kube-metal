@@ -38,7 +38,6 @@
     # ./modules/nvme.nix
 
     # ./metal-kube/kubernetes/kubernetes.nix
-    ./networking/WirelessInternetRoute.nix
     ./networking/direct_botserver_network.nix
     ./docker.nix
 
