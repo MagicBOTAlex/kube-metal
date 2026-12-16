@@ -5,7 +5,6 @@ in
 {
   config = lib.mkMerge [
     (lib.mkIf nvidiaEnabled {
-      virtualisation.docker.enableNvidia = true;
       virtualisation.docker.enable = true;
       hardware.nvidia-container-toolkit = {
         enable = true;

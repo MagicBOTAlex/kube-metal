@@ -51,7 +51,6 @@ in
     options = [
       "x-systemd.automount"         # Mounts automatically only on first access
       "noauto"                      # Prevents blocking system boot if network is unreachable
-      "x-systemd.idle-timeout=600"  # Unmounts after 10 minutes of inactivity
       "nfsvers=4.2"                 # Enforce modern NFSv4 (faster, single-port 2049)
       "soft"                        # Prevents app freezes if the server goes offline
       "timeo=100"                   # Timeout before retrying (100 = 10s)

@@ -1,7 +1,14 @@
+# Dendritic pattern: this file is the only entry point.
+# Features below features/ are flake-parts modules auto-imported by import-tree;
+# features/host.nix assembles the concrete nixosConfigurations.kube-metal.
 {
   inputs = {
     # get pinned version of nixpkgs. update with `nix flake update nixpkgs` or `nix flake update` for all inputs
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+
+    # top-level configuration (the dendritic pattern)
+    flake-parts.url = "github:hercules-ci/flake-parts";
+    import-tree.url = "github:vic/import-tree";
 
     # home manager
     home-manager = {
@@ -21,24 +28,16 @@
 
     snorre-conf.url = "git+https://git.spoodythe.one/spoody/server-configuration.git";
   };
-  outputs = { self, nixpkgs, microvm, ... }@inputs: {
-    # configuration name matches hostname, so this system is chosen by default
-    nixosConfigurations.kube-metal = nixpkgs.lib.nixosSystem {
-      # pass along all the inputs and stuff to the system function
-      specialArgs = { inherit inputs; };
-      modules = [
-        # import configuration
-        ./configuration.nix
 
-        inputs.microvm.nixosModules.host
+  outputs =
+    inputs:
+    inputs.flake-parts.lib.mkFlake { inherit inputs; } {
+      imports = [
+        # declares flake.modules.<class> so features can register themselves
+        inputs.flake-parts.flakeModules.modules
 
-        # home manager part 2
-        inputs.home-manager.nixosModules.default
-
-        inputs.nix-index-database.nixosModules.nix-index
-
-        { programs.nix-index-database.comma.enable = true; }
+        # every feature file below features/ is a flake-parts module
+        (inputs.import-tree ./features)
       ];
     };
-  };
 }

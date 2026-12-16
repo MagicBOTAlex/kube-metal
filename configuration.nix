@@ -37,9 +37,10 @@
     ./modules/github-runners.nix
     # ./modules/nvme.nix
 
-    ./metal-kube/kubernetes/kubernetes.nix
+    # ./metal-kube/kubernetes/kubernetes.nix
     ./networking/WirelessInternetRoute.nix
     ./networking/direct_botserver_network.nix
+    ./docker.nix
 
     # ./vms/kube-vm
     # ./vms/kube-vm2
@@ -48,6 +49,7 @@
 
     # ./modules/de.nix
     # ./modules/displayOff.nix
+    ./modules/wg-countr.nix
   ];
 
   nix.settings = {
@@ -125,6 +127,12 @@
   services.openssh = {
     enable = true;
   };
+
+  # Guard: a container leaking PIDs must never be able to starve the
+  # host of the ability to fork (see: ubuntu-vm zombies, Nov 2026).
+  systemd.services.sshd.serviceConfig.LimitNPROC = 1000000;
+  systemd.settings.Manager.DefaultLimitNPROC = 1000000;
+  boot.kernel.sysctl."kernel.threads-max" = 500000;
 
   programs.neovim = {
     enable = true;

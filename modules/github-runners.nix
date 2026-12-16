@@ -18,6 +18,10 @@
     "d /var/lib/github-runner/countr-runner-work 0700 github-runner github-runner -"
   ];
 
+  # A single heavy job must not stop the whole runner: on OOM, systemd
+  # keeps the unit alive instead of marking it failed (2026-11-25).
+  systemd.services.github-runner-countr-runner.serviceConfig.OOMPolicy = "continue";
+
   services.github-runners = {
     countr-runner = {
       enable = true;
