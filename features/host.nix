@@ -17,6 +17,7 @@
 
       self.modules.nixos.high-kube
       self.modules.nixos.high-kube-storage
+      self.modules.nixos.high-kube-backups
     ];
   };
 }
