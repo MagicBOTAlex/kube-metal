@@ -18,8 +18,8 @@
         local_root=/var/lib/high-kube-backups
         remote_root=/mnt/downloads/high-kube-backups
 
-        mkdir -p "$local_root/etcd" "$local_root/gitea" "$local_root/registry"
-        mkdir -p "$remote_root/etcd" "$remote_root/gitea" "$remote_root/registry"
+        mkdir -p "$local_root/etcd" "$local_root/gitea"
+        mkdir -p "$remote_root/etcd" "$remote_root/gitea"
 
         # Consistent etcd snapshot (local + off-node copy on botserver NFS).
         tmp_etcd="$local_root/etcd/.etcd-$ts.db.tmp"
@@ -54,31 +54,14 @@
         cp -f "$local_root/gitea/gitea-dump-$ts.tar.gz" \
           "$remote_root/gitea/gitea-dump-$ts.tar.gz"
 
-        # Registry data streamed from the running Longhorn-backed pod.
-        registry_pod=$(kubectl -n high-kube get pods -l app.kubernetes.io/name=hk-registry \
-          --field-selector=status.phase=Running \
-          -o jsonpath='{.items[0].metadata.name}')
-        if [ -z "$registry_pod" ]; then
-          echo "high-kube backup: registry pod not running" >&2
-          exit 1
-        fi
-        tmp_registry="$local_root/registry/.registry-$ts.tar.gz.tmp"
-        kubectl -n high-kube exec "$registry_pod" -- \
-          tar -C /var/lib/registry -czf - . > "$tmp_registry"
-        gzip -t "$tmp_registry"
-        chmod 0600 "$tmp_registry"
-        mv -f "$tmp_registry" "$local_root/registry/registry-$ts.tar.gz"
-        cp -f "$local_root/registry/registry-$ts.tar.gz" \
-          "$remote_root/registry/registry-$ts.tar.gz"
 
         # Keep the 14 newest backups per data set locally and remotely.
         for pattern in \
           "$local_root/etcd/etcd-*.db" \
           "$remote_root/etcd/etcd-*.db" \
           "$local_root/gitea/gitea-dump-*.tar.gz" \
-          "$remote_root/gitea/gitea-dump-*.tar.gz" \
-          "$local_root/registry/registry-*.tar.gz" \
-          "$remote_root/registry/registry-*.tar.gz"; do
+          "$remote_root/gitea/gitea-dump-*.tar.gz"; do
+
           ls -1t $pattern 2>/dev/null | tail -n +15 | xargs -r rm -f
         done
         echo "high-kube Longhorn backup complete: $ts"
@@ -90,7 +73,7 @@
       ];
 
       systemd.services.high-kube-backup = {
-        description = "Back up etcd, Gitea, and high-kube registry";
+        description = "Back up etcd and Gitea";
         environment = {
           KUBECONFIG = "/etc/kubernetes/admin.conf";
         };
@@ -105,7 +88,7 @@
       };
 
       systemd.timers.high-kube-backup = {
-        description = "Daily high-kube etcd/Gitea/registry backup";
+        description = "Daily high-kube etcd/Gitea backup";
         wantedBy = [ "timers.target" ];
         timerConfig = {
           OnCalendar = "*-*-* 02:30:00";
